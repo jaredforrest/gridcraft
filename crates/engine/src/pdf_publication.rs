@@ -175,7 +175,7 @@ mod native {
         }
         #[test]
         fn replacement_preserves_existing_file_permissions() {
-            let root=Fixture::new();let target=root.path("copy");fs::write(&target,b"old").unwrap();fs::set_permissions(&target,fs::Permissions::from_mode(0o640)).unwrap();super::super::write(&target,b"new").unwrap();assert_eq!(fs::read(&target).unwrap(),b"new");assert_eq!(fs::metadata(target).unwrap().permissions().mode() & 0o777,0o640);
+            let root=Fixture::new();let target=root.path("copy");fs::write(&target,b"old").unwrap();fs::set_permissions(&target,fs::Permissions::from_mode(0o640)).unwrap();publish(&target,b"new").unwrap();assert_eq!(fs::read(&target).unwrap(),b"new");assert_eq!(fs::metadata(target).unwrap().permissions().mode() & 0o777,0o640);
         }
         #[test]
         fn confirmed_parent_retarget_refuses_without_creating_staging() {
@@ -206,7 +206,7 @@ mod native {
         #[test]
         fn confirmed_ordinary_publication_preserves_existing_permissions() {
             let root=Fixture::new();let path=root.path("copy");fs::write(&path,b"old").unwrap();fs::set_permissions(&path,fs::Permissions::from_mode(0o640)).unwrap();
-            let captured=super::super::capture_output(&path).unwrap();assert_eq!(captured.path(),path);super::super::write_captured(&captured,b"copy").unwrap();assert_eq!(fs::read(&path).unwrap(),b"copy");assert_eq!(fs::metadata(&path).unwrap().permissions().mode()&0o777,0o640);assert_eq!(fs::read_dir(&root.0).unwrap().count(),1);
+            let captured=super::super::capture_output(&path).unwrap();assert_eq!(captured.path,path);super::super::write_captured(&captured,b"copy").unwrap();assert_eq!(fs::read(&path).unwrap(),b"copy");assert_eq!(fs::metadata(&path).unwrap().permissions().mode()&0o777,0o640);assert_eq!(fs::read_dir(&root.0).unwrap().count(),1);
         }
     }
 }
