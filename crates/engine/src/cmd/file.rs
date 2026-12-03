@@ -116,7 +116,7 @@ fn close(s: &mut Session, p: &Json) -> Result<Json> {
     let force = bool_param(p, "force").unwrap_or(false);
     let d = s.doc()?;
     if d.is_dirty() && !force {
-        s.ui_requests.push(crate::UiRequest::Dialog("saveChanges".into(), json!({"title": d.display_title()})));
+        s.ui_requests.push(crate::UiRequest::Dialog("saveChanges".into(), json!({"title": d.display_title(), "uid": d.uid})));
         return Ok(json!({"closed": false, "dirty": true}));
     }
     let i = s.active_index();

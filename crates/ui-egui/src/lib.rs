@@ -15,6 +15,7 @@ pub mod dialogs;
 pub mod editor;
 pub mod formula_bar;
 mod formula_locale;
+mod native_close;
 pub mod grid;
 pub mod i18n;
 pub mod icons;
@@ -162,6 +163,7 @@ pub struct SheetApp {
     /// Chart selected on the sheet (id).
     pub selected_chart: Option<u32>,
     pub started: f64,
+    native_close_target: Option<u64>,
 }
 
 impl SheetApp {
@@ -194,6 +196,7 @@ impl SheetApp {
             shots: control::Shots::default(),
             selected_chart: None,
             started: now_ms(),
+            native_close_target: None,
         }
     }
 
@@ -597,10 +600,14 @@ impl SheetApp {
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if !self.fonts_ready {
+            self.protect_native_close(&ctx);
             ctx.request_repaint();
             return;
         }
         let t0 = now_ms();
+        if self.dialog.as_ref().is_some_and(|dialog| dialog.name() == "saveChanges") {
+            ui.disable();
+        }
         text_box::before_ui(self, &ctx);
         // The language the widgets translate with this frame (see `i18n::current`).
         i18n::set_current(&ctx, self.ui.language);
@@ -657,6 +664,7 @@ impl SheetApp {
                 self.grid.last_title = Some(title);
             }
         }
+        self.protect_native_close(&ctx);
     }
 
     fn ribbon_keys(&mut self, ctx: &egui::Context) {

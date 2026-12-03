@@ -568,7 +568,7 @@ impl Dialog {
             }
             "pickList" => Dialog::custom("pickList", "Pick From List", json!({})),
             "saveCopy" => Dialog::custom("saveCopy", "Save a Copy", json!({"format": p("format")})),
-            "saveChanges" => Dialog::custom("saveChanges", "Save Changes?", json!({"title": p("title")})),
+            "saveChanges" => Dialog::custom("saveChanges", "Save Changes?", json!({"title": p("title"), "uid": p("uid").as_u64().or_else(|| app.session.active().map(|d| d.uid))})),
             "start" => Dialog::custom("start", "GridCraft", json!({})),
             "comments" => {
                 app.grid.pane = Some("comments".into());
@@ -801,6 +801,16 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                     }
                 }
                 "saveChanges" => {
+                    let target = d.values.get("uid").and_then(Json::as_u64);
+                    let index = target.and_then(|uid| app.session.documents().iter().position(|doc| doc.uid == uid));
+                    let Some(index) = index else {
+                        ui.label("The original workbook is no longer available.");
+                        if ui.button("Cancel").clicked() {
+                            open = false;
+                        }
+                        return;
+                    };
+                    app.session.set_active(index);
                     ui.label(format!("Do you want to save the changes you made to {}?", d.values.get("title").and_then(Json::as_str).unwrap_or("this workbook")));
                     ui.horizontal(|ui| {
                         if ui.button("Don't Save").clicked() {
