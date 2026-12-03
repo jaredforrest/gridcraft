@@ -28,7 +28,7 @@ fn tree() -> Vec<(&'static str, Vec<Entry>)> {
                 ("Save as Web Page…", "dialog:saveCopy:html", None),
                 ("-", "", None),
                 ("Page Setup…", "dialog:pageSetup", None),
-                ("Print…", "file.print", Some("CMD+P")),
+                ("Print to PDF…", "file.print", Some("CMD+P")),
                 ("-", "", None),
                 ("Properties…", "file.properties", None),
             ],

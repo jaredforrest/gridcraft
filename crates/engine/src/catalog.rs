@@ -10,7 +10,7 @@ pub const CATALOG: &[(&str, &str, &str, &str)] = &[
     ("file.save", "File", "File", "Save"),
     ("file.saveAs", "File", "File", "Save As"),
     ("file.close", "File", "File", "Close"),
-    ("file.print", "File", "File", "Print"),
+    ("file.print", "File", "File", "Print to PDF"),
     ("file.exportPdf", "File", "Export", "Export to PDF"),
     ("file.exportCsv", "File", "Export", "CSV"),
     ("file.exportHtml", "File", "Export", "Web Page"),

@@ -16,6 +16,8 @@ pub mod editor;
 pub mod formula_bar;
 mod formula_locale;
 mod native_close;
+mod pdf_output;
+mod pdf_publication;
 pub mod grid;
 pub mod i18n;
 pub mod icons;
@@ -107,6 +109,8 @@ pub struct SheetView {
 pub struct Services {
     pub pick_open: Option<Box<dyn Fn() -> Option<String>>>,
     pub pick_save: Option<Box<dyn Fn(&str) -> Option<String>>>,
+    /// Destination picker restricted to PDF output; cancellation never saves the workbook.
+    pub pick_pdf: Option<Box<dyn Fn(&str) -> Option<String>>>,
     /// Native picture picker (PNG/JPEG), separate from workbook opening.
     pub pick_picture: Option<Box<dyn Fn() -> Option<String>>>,
     /// Browser picture picker. Each dialog owns its inbox, so canceled picks cannot
@@ -238,6 +242,10 @@ impl SheetApp {
         }
         if let Some(r) = self.run_ui_command(id, &params) {
             return r;
+        }
+        if let Some(result) = self.run_pdf_output(id, &params) {
+            self.after_engine();
+            return result;
         }
         let r = self.session.run(id, params);
         self.after_engine();

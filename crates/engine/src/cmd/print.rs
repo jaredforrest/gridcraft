@@ -29,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!(
             noundo "file.print",
-            "Print…",
+            "Print to PDF…",
             ["File"],
             Some("Cmd+P"),
             "{path?, sheets?: active|all, range?, fitToPage?: bool} → {pages, bytes, base64} — the PDF the UI hands to the system print dialog",

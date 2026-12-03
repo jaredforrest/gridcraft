@@ -76,7 +76,7 @@ pub fn title_bar(app: &mut SheetApp, ui: &mut Ui) {
                     ("New Workbook", "file.new"),
                     ("Open…", "file.open"),
                     ("Save As…", "file.saveAs"),
-                    ("Print…", "file.print"),
+                    ("Print to PDF…", "file.print"),
                     ("Sort A to Z", "data.sortAscending"),
                     ("Calculate Now", "formulas.calculateNow"),
                 ] {
@@ -1848,6 +1848,7 @@ pub fn shortcut(app: &mut SheetApp, key: Key, m: Modifiers) {
         Key::S if shift => Some(("file.saveAs", json!({}))),
         Key::S => Some(("file.save", json!({}))),
         Key::O => Some(("file.open", json!({}))),
+        Key::P if !shift => Some(("file.print", json!({}))),
         Key::N => Some(("file.new", json!({}))),
         Key::W => Some(("file.close", json!({}))),
         Key::K => {
