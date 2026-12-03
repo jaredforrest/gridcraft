@@ -33,6 +33,7 @@ fn save_fails_upfront_when_the_temp_name_is_taken() {
     std::os::unix::fs::symlink(&victim, dir.join("book.xlsx.sctmp")).unwrap();
     let err = write_file(dest.to_str().unwrap(), b"new").unwrap_err();
     assert_eq!(std::fs::read(&victim).unwrap(), b"original");
+    assert_eq!(std::fs::read_link(dir.join("book.xlsx.sctmp")).unwrap(), victim);
     assert!(!dir.join("book.xlsx").exists(), "{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }
