@@ -10,6 +10,7 @@ pub mod catalog;
 pub mod cf;
 #[cfg(not(target_arch = "wasm32"))]
 mod lumen_atomic_output;
+mod lumen_history;
 #[cfg(not(target_arch = "wasm32"))]
 pub use lumen_atomic_output::{CapturedOutput, capture_output, write_captured};
 pub mod cmd;
@@ -22,6 +23,7 @@ pub mod selection;
 pub mod tables;
 
 use std::sync::Arc;
+pub use lumen_document_history::Password as HistoryPassword;
 
 use gridcraft_calc::Calc;
 use gridcraft_core::{CellRef, RangeRef};

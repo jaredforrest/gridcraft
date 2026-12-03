@@ -33,9 +33,14 @@ pub struct Dialog {
     pub result: Option<Json>,
     picture_inbox: Option<crate::Inbox>,
     picture_target: Option<(u64, usize)>,
+    pub(crate) history: Option<crate::history_ui::HistoryDialog>,
 }
 
 impl Dialog {
+    /// Safe public state omits captured ownership and archive credentials.
+    pub fn history_state(&self) -> Option<Json> {
+        self.history.as_ref().and_then(|state| serde_json::to_value(state).ok())
+    }
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -53,6 +58,7 @@ impl Dialog {
             result: None,
             picture_inbox: None,
             picture_target: None,
+            history: None,
         }
     }
 
@@ -69,6 +75,7 @@ impl Dialog {
             result: None,
             picture_inbox: None,
             picture_target: None,
+            history: None,
         }
     }
 
@@ -78,6 +85,7 @@ impl Dialog {
         let p = |k: &str| params.get(k).cloned().unwrap_or(Json::Null);
         use Field::*;
         let d = match name {
+            "history" => {let mut d=Dialog::custom("history","Version History",json!({}));d.history=Some(crate::history_ui::HistoryDialog::new(app));d},
             "insertCells" => Dialog::form(
                 "insertCells",
                 "Insert",
@@ -656,6 +664,7 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
     let mut win_open = true;
     let mut confirm = false;
     let width = match d.name.as_str() {
+        "history" => 540.0,
         "formatCells" => 560.0,
         "about" => 660.0,
         "insertFunction" | "commandSearch" | "nameManager" | "manageRules" | "journal" | "agents" => 520.0,
@@ -669,7 +678,9 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, -40.0))
         .open(&mut win_open);
     let window = if d.name == "insertPicture" { window.default_height(240.0) } else { window };
+    let window = if d.name == "history" {window.fixed_size(vec2((ctx.content_rect().width()-48.0).clamp(280.0,540.0),(ctx.content_rect().height()-120.0).clamp(200.0,640.0)))}else{window};
     window.show(ctx, |ui| {
+            if d.name == "history" {if let Some(state)=&mut d.history{if state.body(app,ui){open=false;}}else{ui.label("Close and reopen Version History.");}return;}
             ui.set_min_width(width - 20.0);
             match d.name.as_str() {
                 "formatCells" => format_cells(app, ui, &mut d, &mut confirm),

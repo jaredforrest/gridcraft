@@ -17,6 +17,7 @@ pub mod formula_bar;
 mod formula_locale;
 mod native_close;
 mod pdf_output;
+mod history_ui;
 mod pdf_publication;
 pub mod grid;
 pub mod i18n;

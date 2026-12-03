@@ -217,6 +217,7 @@ fn file_menu(app: &mut SheetApp, ui: &mut Ui) {
             ("Open…", "file.open", false),
             ("Save", "file.save", true),
             ("Save As…", "file.saveAs", true),
+            ("Version History…", "file.history", true),
             ("Close", "file.close", true),
         ] {
             if id == "file.save" || id == "file.close" {

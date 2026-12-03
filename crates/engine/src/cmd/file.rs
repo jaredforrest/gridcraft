@@ -7,6 +7,7 @@ use crate::DocState;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
+        CommandSpec { id:"file.history", label:"Version History…", menu:&["File"], shortcut:None, params:"{action?: list|capture|preview|restore, id?, document?, revision?, allowDiscard?, historyPassword?, label?}", enabled:has_doc, run:crate::lumen_history::command, journal:false, undoable:true },
         cmd!(noundo "file.new", "New Workbook", ["File"], Some("Cmd+N"), "{sample?: \"budget\"|\"sales\"|\"grades\"}", always, new_workbook),
         cmd!(noundo "file.open", "Open…", ["File"], Some("Cmd+O"), "{path} | {name, base64} (xlsx, xlsm, xlsb and ods data import, csv, tsv, txt, json)", always, open),
         cmd!(noundo "file.save", "Save", ["File"], Some("Cmd+S"), "{path?} (xlsx by default; .csv/.tsv/.json/.html by extension)", has_doc, save),
