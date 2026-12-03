@@ -512,7 +512,7 @@ fn pdf_picker_harness(dir: &std::path::Path) -> (Arc<Mutex<Vec<String>>>, egui_k
     let h = harness(Services {
         pick_save: Some(Box::new(move |suggested| {
             capture.lock().unwrap().push(suggested.to_string());
-            Some(target.join("Report.xlsx").to_string_lossy().into_owned())
+            Some(target.join("Report.pdf").to_string_lossy().into_owned())
         })),
         ..Default::default()
     });
@@ -528,7 +528,7 @@ fn the_palette_export_as_pdf_asks_where_to_save() {
     // The palette and menus go through run_or_alert.
     h.state_mut().run_or_alert("file.exportPdf", serde_json::json!({}));
     assert!(asked.lock().unwrap().first().is_some_and(|s| s.ends_with(".pdf")), "the picker is offered a .pdf name");
-    assert!(std::fs::read(dir.join("Report.pdf")).unwrap().starts_with(b"%PDF-"), "the PDF is written, whatever extension the picker returned");
+    assert!(std::fs::read(dir.join("Report.pdf")).unwrap().starts_with(b"%PDF-"), "the PDF is written to the selected destination");
     assert!(h.state().message.is_none());
     let d = h.state().session.active().unwrap();
     assert!(d.path.is_none(), "a PDF is a copy, not the workbook's file");
@@ -766,4 +766,21 @@ fn control_requests_route_to_a_window_and_list_windows() {
     assert_eq!(rows[1]["active"].as_bool(), Some(true));
     let r = call(&mut h, "engine.execute", serde_json::json!({"command": "cell.get", "params": {"cell": "A1"}, "window": 999}));
     assert_eq!(r["ok"], false, "{r}");
+}
+
+#[test]
+fn export_pdf_picker_never_rewrites_a_destination_extension() {
+    let dir = std::env::temp_dir().join(format!("gridcraft-pdf-picker-extension-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let existing = dir.join("Report.pdf");
+    std::fs::write(&existing, b"previous copy").unwrap();
+    let selected = dir.join("Report.xlsx");
+    let picker_path = selected.to_string_lossy().into_owned();
+    let mut h = harness(Services { pick_save: Some(Box::new(move |_| Some(picker_path.clone()))), ..Default::default() });
+
+    h.state_mut().run_or_alert("file.exportPdf", serde_json::json!({}));
+    assert!(h.state().message.is_some());
+    assert!(!selected.exists());
+    assert_eq!(std::fs::read(existing).unwrap(), b"previous copy");
+    std::fs::remove_dir_all(dir).unwrap();
 }

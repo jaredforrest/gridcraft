@@ -253,12 +253,29 @@ fn pdf_output_path<'a>(s: &Session, p: &'a Json, command: &str) -> Result<Option
     Ok(path)
 }
 
+fn render_pdf_output(s: &mut Session, p: &Json, command: &str, path: Option<&str>) -> Result<(Vec<u8>, usize)> {
+    #[cfg(target_os = "linux")]
+    let output = path.map(|path| {
+        crate::io::script_sandbox_check(path)?;
+        crate::pdf_publication::capture_output(std::path::Path::new(path)).map_err(EngineError::Other)
+    }).transpose()?;
+    let (bytes, pages) = build_pdf(s, p, command)?;
+    #[cfg(target_os = "linux")]
+    if let Some(output) = output {
+        crate::pdf_publication::write_captured(&output, &bytes).map_err(EngineError::Other)?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    if let Some(path) = path {
+        crate::io::write_file(path, &bytes)?;
+    }
+    Ok((bytes, pages))
+}
+
 pub(crate) fn export_pdf(s: &mut Session, p: &Json) -> Result<Json> {
     let path = pdf_output_path(s, p, "file.exportPdf")?;
-    let (bytes, pages) = build_pdf(s, p, "file.exportPdf")?;
+    let (bytes, pages) = render_pdf_output(s, p, "file.exportPdf", path)?;
     match path {
         Some(path) => {
-            crate::io::write_file(path, &bytes)?;
             Ok(json!({"pages": pages, "bytes": bytes.len(), "path": path}))
         }
         None => Ok(json!({"pages": pages, "bytes": bytes.len(), "base64": crate::io::base64_encode(&bytes)})),
@@ -267,10 +284,9 @@ pub(crate) fn export_pdf(s: &mut Session, p: &Json) -> Result<Json> {
 
 fn print(s: &mut Session, p: &Json) -> Result<Json> {
     let path = pdf_output_path(s, p, "file.print")?;
-    let (bytes, pages) = build_pdf(s, p, "file.print")?;
+    let (bytes, pages) = render_pdf_output(s, p, "file.print", path)?;
     let mut out = json!({"pages": pages, "bytes": bytes.len(), "base64": crate::io::base64_encode(&bytes)});
     if let Some(path) = path {
-        crate::io::write_file(path, &bytes)?;
         out["path"] = json!(path);
     }
     Ok(out)

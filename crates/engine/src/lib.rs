@@ -15,6 +15,8 @@ pub mod cmd;
 pub mod display;
 pub mod fill;
 pub mod io;
+#[cfg(target_os = "linux")]
+mod pdf_publication;
 pub mod links;
 pub mod macros;
 pub mod outline;
