@@ -34,15 +34,19 @@ fn new_workbook(s: &mut Session, p: &Json) -> Result<Json> {
 }
 
 fn open(s: &mut Session, p: &Json) -> Result<Json> {
-    let (name, bytes) = if let Some(b) = str_param(p, "base64") {
-        (str_param(p, "name").unwrap_or("Book.xlsx").to_string(), crate::io::base64_decode(b).ok_or_else(|| bad("file.open", "invalid base64"))?)
+    let (name, bytes, opened_from) = if let Some(b) = str_param(p, "base64") {
+        (
+            str_param(p, "name").unwrap_or("Book.xlsx").to_string(),
+            crate::io::base64_decode(b).ok_or_else(|| bad("file.open", "invalid base64"))?,
+            None,
+        )
     } else if let Some(path) = str_param(p, "path") {
         // Already open? Switch to it.
         if let Some(i) = s.documents().iter().position(|d| d.path.as_deref() == Some(path)) {
             s.set_active(i);
             return Ok(json!({"index": i, "alreadyOpen": true}));
         }
-        (path.to_string(), crate::io::read_file(path)?)
+        (path.to_string(), crate::io::read_file(path)?, Some(path))
     } else {
         s.ui_requests.push(crate::UiRequest::Dialog("open".into(), json!({})));
         return ok();
@@ -56,14 +60,16 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
         std::path::Path::new(&name).file_name().and_then(|n| n.to_str()).unwrap_or("Book").to_string()
     };
     // An import has no save target: ordinary Save must ask for a new destination.
-    let path = str_param(p, "path").filter(|_| !imported).map(str::to_string);
+    let path = opened_from.filter(|_| !imported).map(str::to_string);
     // Replace an untouched blank Book1 like Excel does.
     if s.documents().len() == 1
         && s.active().is_some_and(|d| d.path.is_none() && !d.is_dirty() && d.undo.is_empty() && d.wb.sheets.iter().all(|sh| sh.cells.is_empty()))
     {
         s.close_document(0);
     }
-    let i = s.add_document(DocState::new(wb, path, title));
+    let mut document = DocState::new(wb, path, title);
+    document.opened_from = opened_from.map(str::to_string);
+    let i = s.add_document(document);
     if !warnings.is_empty() {
         let mut message = warnings.iter().take(5).cloned().collect::<Vec<_>>().join("\n\n");
         if warnings.len() > 5 {

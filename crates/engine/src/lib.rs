@@ -96,6 +96,8 @@ pub struct DocState {
     pub undo: Vec<HistoryEntry>,
     pub redo: Vec<HistoryEntry>,
     pub path: Option<String>,
+    /// Original on-disk workbook, including imports without a save target.
+    pub opened_from: Option<String>,
     pub saved: Arc<Workbook>,
     pub revision: u64,
     pub uid: u64,
@@ -121,6 +123,7 @@ impl DocState {
             undo: vec![],
             redo: vec![],
             path,
+            opened_from: None,
             revision: 1,
             uid: NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             title,

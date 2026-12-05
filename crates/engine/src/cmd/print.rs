@@ -1356,9 +1356,34 @@ fn build_pdf(s: &Session, p: &Json, cmd: &str) -> Result<(Vec<u8>, usize)> {
     Ok(render_pdf(&d.wb, &lays, &d.display_title(), &path))
 }
 
+fn pdf_output_path<'a>(s: &Session, p: &'a Json, command: &str) -> Result<Option<&'a str>> {
+    let path = str_param(p, "path").filter(|path| !path.is_empty());
+    if let Some(path) = path {
+        let document = s.doc()?;
+        for source in [document.path.as_deref(), document.opened_from.as_deref()].into_iter().flatten() {
+            if source == path
+                || matches!((std::fs::canonicalize(source), std::fs::canonicalize(path)), (Ok(a), Ok(b)) if a == b)
+            {
+                return Err(bad(command, "PDF output cannot replace the source workbook."));
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                if let (Ok(source), Ok(target)) = (std::fs::metadata(source), std::fs::metadata(path))
+                    && (source.dev(), source.ino()) == (target.dev(), target.ino())
+                {
+                    return Err(bad(command, "PDF output cannot replace the source workbook."));
+                }
+            }
+        }
+    }
+    Ok(path)
+}
+
 fn export_pdf(s: &mut Session, p: &Json) -> Result<Json> {
+    let path = pdf_output_path(s, p, "file.exportPdf")?;
     let (bytes, pages) = build_pdf(s, p, "file.exportPdf")?;
-    match str_param(p, "path").filter(|x| !x.is_empty()) {
+    match path {
         Some(path) => {
             crate::io::write_file(path, &bytes)?;
             Ok(json!({"pages": pages, "bytes": bytes.len(), "path": path}))
@@ -1368,9 +1393,10 @@ fn export_pdf(s: &mut Session, p: &Json) -> Result<Json> {
 }
 
 fn print(s: &mut Session, p: &Json) -> Result<Json> {
+    let path = pdf_output_path(s, p, "file.print")?;
     let (bytes, pages) = build_pdf(s, p, "file.print")?;
     let mut out = json!({"pages": pages, "bytes": bytes.len(), "base64": crate::io::base64_encode(&bytes)});
-    if let Some(path) = str_param(p, "path").filter(|x| !x.is_empty()) {
+    if let Some(path) = path {
         crate::io::write_file(path, &bytes)?;
         out["path"] = json!(path);
     }

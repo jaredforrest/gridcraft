@@ -29,18 +29,30 @@ impl SheetApp {
         let source = Source::capture(self).ok_or("No workbook is available to print")?;
         if let Some(pick) = &self.services.pick_pdf {
             let document = self.session.active().ok_or("No workbook is available to print")?;
-            let original = document.path.clone();
-            let original_canonical = original.as_deref().and_then(|p| Path::new(p).canonicalize().ok());
+            let originals = [document.path.as_deref(), document.opened_from.as_deref()];
+            let original_paths = originals.map(|path| path.and_then(|p| Path::new(p).canonicalize().ok()));
             #[cfg(unix)]
-            let original_identity = original.as_deref().and_then(|p| std::fs::metadata(p).ok()).map(|m| { use std::os::unix::fs::MetadataExt; (m.dev(), m.ino()) });
+            let original_identities = originals.map(|path| path.and_then(|p| std::fs::metadata(p).ok()).map(|m| {
+                use std::os::unix::fs::MetadataExt;
+                (m.dev(), m.ino())
+            }));
             let suggested = Path::new(&document.display_title()).with_extension("pdf").to_string_lossy().to_string();
             let Some(path) = pick(&suggested) else { return Ok(json!({"cancelled": true})); };
             if !source.matches(self) { return Err("Workbook changed while choosing a PDF destination; reopen Print to PDF".into()); }
             let destination = Path::new(&path);
             if !destination.is_absolute() || !destination.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("pdf")) { return Err("Choose an absolute PDF destination ending in .pdf".into()); }
-            if original_canonical.is_some() && original_canonical == destination.canonicalize().ok() { return Err("Print to PDF cannot replace the source workbook".into()); }
+            if let Ok(canonical) = destination.canonicalize()
+                && original_paths.into_iter().flatten().any(|path| path == canonical)
+            {
+                return Err("Print to PDF cannot replace the source workbook".into());
+            }
             #[cfg(unix)]
-            if original_identity.is_some() && original_identity == std::fs::metadata(destination).ok().map(|m| { use std::os::unix::fs::MetadataExt; (m.dev(), m.ino()) }) { return Err("Print to PDF cannot replace the source workbook".into()); }
+            if let Ok(metadata) = std::fs::metadata(destination) {
+                use std::os::unix::fs::MetadataExt;
+                if original_identities.into_iter().flatten().any(|identity| identity == (metadata.dev(), metadata.ino())) {
+                    return Err("Print to PDF cannot replace the source workbook".into());
+                }
+            }
             let mut parameters = params.clone();
             parameters.as_object_mut().ok_or("PDF parameters must be an object")?.remove("path");
             let mut result = self.session.run(id, parameters)?;
@@ -101,7 +113,11 @@ mod tests {
         {
             let original = root.join("source.xlsx"); let alias = root.join("alias.pdf"); std::fs::write(&original, b"Original workbook").unwrap(); std::fs::hard_link(&original, &alias).unwrap();
             a.session.active_mut().unwrap().path = Some(original.to_string_lossy().to_string()); let chosen = alias.to_string_lossy().to_string();
-            a.services.pick_pdf = Some(Box::new(move |_| Some(chosen.clone()))); assert!(a.run("file.print", json!({})).is_err()); assert_eq!(std::fs::read(&original).unwrap(), b"Original workbook");
+            a.services.pick_pdf = Some(Box::new(move |_| Some(chosen.clone()))); assert!(a.run("file.print", json!({})).is_err());
+            let document = a.session.active_mut().unwrap();
+            document.opened_from = document.path.take();
+            assert!(a.run("file.exportPdf", json!({})).unwrap_err().contains("source workbook"));
+            assert_eq!(std::fs::read(&original).unwrap(), b"Original workbook");
         }
         std::fs::remove_dir_all(root).unwrap();
     }

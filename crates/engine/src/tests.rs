@@ -801,6 +801,24 @@ fn xlsx_roundtrip_through_engine() {
     assert_eq!(v(&s, "B3"), Value::Number(3.0));
 }
 
+#[test]
+fn pdf_output_preserves_an_imported_workbook() {
+    let root = std::env::temp_dir().join(format!("gridcraft-imported-pdf-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let source = root.join("source.ods");
+    let original = ods_fixture();
+    std::fs::write(&source, &original).unwrap();
+    let mut session = Session::new();
+    session.execute("file.open", json!({"path": source})).unwrap();
+    assert!(session.doc().unwrap().path.is_none());
+    for command in ["file.print", "file.exportPdf"] {
+        let error = session.execute(command, json!({"path": source})).unwrap_err();
+        assert!(error.to_string().contains("source workbook"), "{error}");
+    }
+    assert_eq!(std::fs::read(&source).unwrap(), original);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 fn ods_fixture() -> Vec<u8> {
     use std::io::{Cursor, Write};
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
