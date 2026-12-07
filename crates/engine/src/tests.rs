@@ -1651,3 +1651,13 @@ fn notes_comments_and_links_survive_a_json_save() {
     assert_eq!(after.hyperlinks, before.hyperlinks);
     assert_eq!(after.cells, before.cells);
 }
+
+#[test]
+fn open_bytes_with_a_save_target_keeps_it_without_recording_a_disk_source() {
+    let mut session = s();
+    let bytes = crate::io::save_bytes(&session.doc().unwrap().wb, "book.xlsx").unwrap();
+    session.execute("file.open", json!({"name": "book.xlsx", "base64": crate::io::base64_encode(&bytes), "path": "copy.xlsx"})).unwrap();
+    let document = session.doc().unwrap();
+    assert_eq!(document.path.as_deref(), Some("copy.xlsx"));
+    assert!(document.opened_from.is_none());
+}
